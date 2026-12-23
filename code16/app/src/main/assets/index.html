@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ระบบสร้างรหัส 16 หลัก</title>
+<meta name="claude:search" content="แอปสร้างรหัส 16 หลัก (16-character random code generator) กำหนด 4 ตัวหน้า และจำนวนได้ แล้วคัดลอกหรือโหลดเป็นไฟล์ .txt หน้าจอธีมแดงดำ">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{color-scheme:dark;--red:#e11d2e;--hi:#ff4d5a;--line:#3a1a1f;--field:#0b0708;--mute:#b9a5a7}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif}
+body{background:radial-gradient(circle at 50% -10%,#4a0b12 0,#14070a 40%,#050304 75%);background-color:#050304;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:16px}
+.card{position:relative;overflow:hidden;width:100%;max-width:480px;padding:28px 22px 18px;border-radius:22px;background:linear-gradient(180deg,#1a0d10,#100a0b);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.7),0 0 40px rgba(225,29,46,.18)}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#000,var(--red),var(--hi),var(--red),#000)}
+h2{margin:0 0 24px;text-align:center;font-size:1.6rem;letter-spacing:.02em;text-shadow:0 0 18px rgba(255,45,60,.7)}
+.group{margin-bottom:16px}
+label{display:block;margin-bottom:7px;font-size:.88rem;color:var(--mute)}
+input[type=text],input[type=number],textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:var(--field);color:#fff;font-size:1rem;outline:none;padding:13px 14px;transition:border-color .2s,box-shadow .2s}
+input:focus,textarea:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(225,29,46,.28)}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--field);padding:13px 14px;border-radius:12px;border:1px solid var(--line);margin:0 0 20px;cursor:pointer}
+.toggle input{appearance:none;-webkit-appearance:none;width:48px;height:28px;flex:none;margin:0;border-radius:28px;background:#3b2c2e;position:relative;cursor:pointer;transition:background .2s}
+.toggle input::after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle input:checked{background:var(--red)}
+.toggle input:checked::after{transform:translateX(20px)}
+button{border:1px solid transparent;cursor:pointer;color:#fff;transition:transform .1s,filter .2s}
+button:active{transform:scale(.97)}
+button:hover{filter:brightness(1.15)}
+button:focus-visible,.toggle input:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.main{width:100%;padding:15px;border-radius:12px;font-size:1.05rem;font-weight:700;background:linear-gradient(135deg,#ff3344,#a30c1b);box-shadow:0 8px 24px rgba(225,29,46,.42)}
+.head{display:flex;justify-content:space-between;align-items:center;margin:22px 0 9px;gap:8px;flex-wrap:wrap;color:var(--mute);font-size:.9rem}
+.small{background:#1d0e11;border-color:#6b1f29;padding:9px 12px;border-radius:9px;font-size:.84rem}
+textarea{height:200px;color:#ff8a92;font-family:ui-monospace,"Courier New",monospace;line-height:1.8;resize:vertical;text-align:center}
+#msg{min-height:1.4em;margin:8px 0 0;text-align:center;font-size:.88rem;color:var(--hi)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>สร้างรหัส 16 หลัก</h2>
+  <div class="group">
+    <label for="prefix">กำหนด 4 ตัวหน้า (A-Z, 0-9 ไม่บังคับ)</label>
+    <input type="text" id="prefix" maxlength="4" placeholder="เช่น VIP9 หรือปล่อยว่าง" autocapitalize="characters" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="group">
+    <label for="count">จำนวนรหัสที่ต้องการสร้าง (1-1000)</label>
+    <input type="number" id="count" value="5" min="1" max="1000" inputmode="numeric">
+  </div>
+  <label class="toggle"><span>ใส่ขีดคั่นทุก 4 ตัว</span><input type="checkbox" id="useHyphen" checked></label>
+  <button class="main" id="gen">สร้างรหัสทันที</button>
+  <div class="head">
+    <span>ผลลัพธ์</span>
+    <div>
+      <button class="small" id="copy">คัดลอกทั้งหมด</button>
+      <button class="small" id="dl" hidden>โหลด .txt</button>
+    </div>
+  </div>
+  <textarea id="output" readonly placeholder="กดปุ่มสร้างรหัสด้านบน..."></textarea>
+  <div id="msg" role="status"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const FIELDS = ["prefix", "count", "useHyphen", "output"];
+const prop = id => id === "useHyphen" ? "checked" : "value";
+const state = () => Object.fromEntries(FIELDS.map(id => [id, $(id)[prop(id)]]));
+const say = text => { $("msg").textContent = text; };
+
+// ตัดค่าที่เกินช่วงทิ้ง เพื่อให้ทุกตัวอักษรมีโอกาสออกเท่ากัน
+function randomChar(chars) {
+  const limit = 256 - (256 % chars.length), b = new Uint8Array(1);
+  do { crypto.getRandomValues(b); } while (b[0] >= limit);
+  return chars[b[0] % chars.length];
+}
+
+$("prefix").addEventListener("input", e => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+});
+
+$("gen").addEventListener("click", () => {
+  const prefix = $("prefix").value;
+  const count = Math.min(1000, Math.max(1, parseInt($("count").value, 10) || 1));
+  $("count").value = count;
+  const codes = new Set();
+  while (codes.size < count) {
+    let code = prefix;
+    while (code.length < 16) code += randomChar(CHARS);
+    codes.add($("useHyphen").checked ? code.match(/.{4}/g).join("-") : code);
+  }
+  $("output").value = [...codes].join("\n");
+  say("สร้างแล้ว " + count + " รหัส (ไม่ซ้ำกันในชุดนี้)");
+});
+
+$("copy").addEventListener("click", async () => {
+  const out = $("output");
+  if (!out.value) return say("ยังไม่มีรหัส กดสร้างก่อน");
+  if (window.Android) return;
+  try {
+    await navigator.clipboard.writeText(out.value);
+    say("คัดลอกแล้ว");
+  } catch {
+    out.select();
+    say("คัดลอกอัตโนมัติไม่ได้ กรุณากดค้างที่ข้อความแล้วเลือกคัดลอก");
+  }
+});
+
+window.claude?.use?.("downloads").then(downloads => {
+  if (!downloads) return;
+  $("dl").hidden = false;
+  $("dl").addEventListener("click", async () => {
+    const data = $("output").value;
+    if (!data) return say("ยังไม่มีรหัส กดสร้างก่อน");
+    try {
+      await downloads.save({ filename: "codes_16_digits.txt", data });
+    } catch {
+      say("ไม่ได้บันทึกไฟล์");
+    }
+  });
+});
+
+// คงค่าไว้เมื่อหน้าเว็บอัปเดตเวอร์ชัน
+const start = saved => FIELDS.forEach(id => { if (saved && id in saved) $(id)[prop(id)] = saved[id]; });
+window.claude?.hot?.snapshot?.(state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+<script>
+// ปุ่มคัดลอกและโหลดไฟล์ในแอป Android
+if (window.Android) {
+  $("copy").addEventListener("click", e => {
+    const data = $("output").value;
+    if (!data) return say("ยังไม่มีรหัส กดสร้างก่อน");
+    Android.copy(data);
+    say("คัดลอกแล้ว");
+  });
+  $("dl").hidden = false;
+  $("dl").addEventListener("click", () => {
+    const data = $("output").value;
+    if (!data) return say("ยังไม่มีรหัส กดสร้างก่อน");
+    say(Android.save(data) ? "บันทึกไว้ในโฟลเดอร์ Download แล้ว" : "บันทึกไฟล์ไม่สำเร็จ");
+  });
+}
+</script>
+</body>
+</html>
